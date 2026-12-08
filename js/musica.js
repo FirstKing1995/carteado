@@ -1,207 +1,171 @@
 // Música de fundo do Carteado, gerada na hora (nunca repete igual e não depende de licença de terceiros).
-// Regional de choro/bossa de boteco: violão de 7 cordas no baixo, violão na levada, pandeiro baixinho
-// e cavaquinho solando de vez em quando. Clima "calma" (sol maior) e "chefe" (mi menor, mais tenso).
+// Loop eletrônico hipnótico: pad de sintetizador respirando, baixo andando em oitavas, arpejo com eco
+// e batida leve. Clima "calma" (lá menor) e "chefe" (mi frígio, mais escuro e com bumbo reto).
 
-const BPM = 94;
-const PASSO = 60 / BPM / 4; // semicolcheia
-
-const TIPOS = {
-  '6': [0, 4, 7, 9], maj7: [0, 4, 7, 11], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10],
-  m6: [0, 3, 7, 9], dim7: [0, 3, 6, 9], m7b5: [0, 3, 6, 10],
-};
-// [classe de altura (dó = 0), tipo], um acorde por compasso
+const PASSOS = 16; // semicolcheias por compasso
+const TIPOS = { m9: [0, 3, 7, 10, 14], maj7: [0, 4, 7, 11], maj9: [0, 4, 7, 11, 14], m7: [0, 3, 7, 10], sus: [0, 5, 7, 10], m: [0, 3, 7], maj: [0, 4, 7] };
+// [nota MIDI da fundamental, tipo], um acorde por compasso
 const PROGRESSOES = {
   calma: [
-    [[7, '6'], [4, '7'], [9, 'm7'], [2, '7'], [7, '6'], [4, '7'], [9, 'm7'], [2, '7']],
-    [[7, '6'], [7, '7'], [0, '6'], [0, 'm6'], [7, '6'], [4, '7'], [9, '7'], [2, '7']],
-    [[7, 'maj7'], [11, 'm7'], [10, 'dim7'], [9, 'm7'], [2, '7'], [7, '6'], [9, 'm7'], [2, '7']],
+    [[45, 'm9'], [41, 'maj7'], [48, 'maj9'], [43, 'sus']],
+    [[45, 'm9'], [50, 'm7'], [41, 'maj9'], [40, 'sus']],
+    [[45, 'm7'], [43, 'maj'], [41, 'maj7'], [43, 'sus']],
   ],
   chefe: [
-    [[4, 'm6'], [11, '7'], [4, 'm6'], [4, '7'], [9, 'm6'], [4, 'm6'], [6, 'm7b5'], [11, '7']],
-    [[4, 'm7'], [0, '7'], [11, '7'], [4, 'm6'], [9, 'm7'], [2, '7'], [0, 'maj7'], [11, '7']],
+    [[40, 'm'], [41, 'maj'], [40, 'm'], [38, 'm7']],
+    [[40, 'm7'], [41, 'maj7'], [43, 'maj'], [41, 'maj']],
   ],
 };
-const ESCALAS = { calma: [7, 9, 11, 0, 2, 4, 6], chefe: [4, 6, 7, 9, 11, 0, 3] };
-const LEVADAS = [
-  [[0, 0.9], [3, 0.6], [6, 0.7], [10, 0.6], [12, 0.8]],
-  [[2, 0.7], [4, 0.6], [7, 0.8], [10, 0.6], [14, 0.7]],
-  [[0, 0.9], [4, 0.6], [8, 0.8], [11, 0.6], [14, 0.7]],
+const BPM = { calma: 96, chefe: 88 };
+const ARPEJOS = [
+  [0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 2, 3],
+  [0, 2, 1, 3, 2, 4, 3, 1, 0, 2, 1, 3, 2, 4, 3, 2],
+  [0, -1, 1, -1, 2, -1, 3, 2, 0, -1, 1, -1, 2, 3, 4, -1],
 ];
-const RITMOS_MELODIA = [
-  [0, 2, 3, 6, 8, 10, 12],
-  [0, 1, 2, 3, 4, 6, 8, 12, 14],
-  [2, 4, 7, 10, 12],
-  [0, 3, 6, 8, 9, 10, 11, 12, 14],
-];
+// baixo: [passo, oitava acima?]
+const BAIXOS = {
+  calma: [[[0, 0], [3, 1], [6, 0], [8, 1], [10, 0], [12, 1], [14, 0]], [[0, 0], [4, 1], [6, 0], [8, 0], [11, 1], [14, 1]]],
+  chefe: [[[0, 0], [2, 0], [4, 0], [6, 1], [8, 0], [10, 0], [12, 0], [14, 1]]],
+};
 
 const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
 const sorte = (p) => Math.random() < p;
 const um = (lista) => lista[Math.floor(Math.random() * lista.length)];
 
-// Corda dedilhada (Karplus-Strong), com cache por contexto
-function fabricaCorda(ctx) {
-  const cache = new Map();
-  return (f, dur, brilho) => {
-    const chave = `${Math.round(f * 10)}|${dur}|${brilho}`;
-    if (cache.has(chave)) return cache.get(chave);
-    const sr = ctx.sampleRate;
-    const n = Math.floor(sr * dur);
-    const buf = ctx.createBuffer(1, n, sr);
-    const d = buf.getChannelData(0);
-    const p = Math.max(2, Math.round(sr / f));
-    const linha = new Float32Array(p);
-    for (let i = 0; i < p; i++) linha[i] = Math.random() * 2 - 1;
-    const perda = 0.997 - (1 - brilho) * 0.005;
-    for (let i = 0; i < n; i++) {
-      const k = i % p;
-      const v = linha[k];
-      d[i] = v;
-      linha[k] = perda * 0.5 * (v + linha[(k + 1) % p]);
-    }
-    // ataque suave tira o "clique" e deixa com cara de nylon
-    for (let i = 0; i < Math.min(n, 64); i++) d[i] *= i / 64;
-    cache.set(chave, buf);
-    return buf;
-  };
-}
-
-// Sala pequena: resposta ao impulso feita de ruído que decai
-function sala(ctx) {
-  const sr = ctx.sampleRate;
-  const n = Math.floor(sr * 1.3);
-  const ir = ctx.createBuffer(2, n, sr);
-  for (let c = 0; c < 2; c++) {
-    const d = ir.getChannelData(c);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2);
-  }
-  const conv = ctx.createConvolver();
-  conv.buffer = ir;
-  return conv;
-}
-
-// Monta o regional ligado a um destino. Serve para tocar ao vivo e para gravar amostra (OfflineAudioContext).
 export function criarRegional(ctx, destino) {
-  const corda = fabricaCorda(ctx);
-  const bus = ctx.createGain();
-  bus.gain.value = 0.9;
-  const quente = ctx.createBiquadFilter();
-  quente.type = 'lowpass';
-  quente.frequency.value = 4200;
-  const seco = ctx.createGain(); seco.gain.value = 0.85;
-  const molhado = ctx.createGain(); molhado.gain.value = 0.22;
-  const rev = sala(ctx);
-  bus.connect(quente);
-  quente.connect(seco).connect(destino);
-  quente.connect(rev).connect(molhado).connect(destino);
-  // Percussão fica fora do filtro que esquenta as cordas, senão as platinelas somem
-  const perc = ctx.createGain();
-  perc.gain.value = 0.8;
-  perc.connect(seco);
-  perc.connect(rev);
+  // Cadeia: tudo passa por um passa-baixa que "respira"; o arpejo manda uma parte para o eco.
+  const filtro = ctx.createBiquadFilter();
+  filtro.type = 'lowpass'; filtro.frequency.value = 2600; filtro.Q.value = 0.7;
+  filtro.connect(destino);
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.05;
+  const lfoG = ctx.createGain(); lfoG.gain.value = 900;
+  lfo.connect(lfoG).connect(filtro.frequency); lfo.start();
 
-  let ruidoBuf = null;
-  const ruido = () => {
-    if (ruidoBuf) return ruidoBuf;
-    ruidoBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const d = ruidoBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    return ruidoBuf;
-  };
+  const eco = ctx.createDelay(1.5);
+  const ecoVolta = ctx.createGain(); ecoVolta.gain.value = 0.42;
+  const ecoFil = ctx.createBiquadFilter(); ecoFil.type = 'lowpass'; ecoFil.frequency.value = 1800;
+  eco.connect(ecoFil).connect(ecoVolta).connect(eco);
+  ecoFil.connect(filtro);
 
-  function nota(midi, t, ganho, dur, brilho, pan = 0) {
-    const src = ctx.createBufferSource();
-    src.buffer = corda(hz(midi), dur, brilho);
-    const g = ctx.createGain();
-    g.gain.value = ganho;
-    src.connect(g);
-    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(bus); }
-    else g.connect(bus);
-    src.start(t);
-  }
+  const bateria = ctx.createGain(); bateria.gain.value = 0.9; bateria.connect(destino);
 
-  function pandeiro(t, tipo) {
-    if (tipo === 'grave') {
-      const o = ctx.createOscillator();
-      o.frequency.setValueAtTime(150, t);
-      o.frequency.exponentialRampToValueAtTime(70, t + 0.12);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.11, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-      o.connect(g).connect(perc);
-      o.start(t); o.stop(t + 0.18);
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = ruido();
-    const f = ctx.createBiquadFilter();
-    f.type = 'highpass';
-    f.frequency.value = tipo === 'acento' ? 6500 : 8000;
-    const g = ctx.createGain();
-    const v = tipo === 'acento' ? 0.07 : tipo === 'grave' ? 0.035 : 0.022;
-    const d = tipo === 'acento' ? 0.11 : 0.06;
-    g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + d);
-    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    if (p) { p.pan.value = 0.35; src.connect(f).connect(g).connect(p).connect(perc); }
-    else src.connect(f).connect(g).connect(perc);
-    src.start(t, Math.random() * 0.8, d + 0.02);
-  }
+  const n = ctx.sampleRate;
+  const bufRuido = ctx.createBuffer(1, n, n);
+  const dr = bufRuido.getChannelData(0);
+  for (let i = 0; i < n; i++) dr[i] = Math.random() * 2 - 1;
 
   const st = {
-    clima: 'calma', proximo: 'calma', prog: PROGRESSOES.calma[0], compasso: 0, passo: 0,
-    tempo: ctx.currentTime + 0.1, melodiaLigada: false, pandeiroLigado: true, ultimaNota: 79, ritmo: RITMOS_MELODIA[0], levada: LEVADAS[0],
+    clima: 'calma', proximo: 'calma', compasso: 0, passo: 0, tempo: 0,
+    prog: PROGRESSOES.calma[0], arpejo: ARPEJOS[0], baixo: BAIXOS.calma[0],
+    arpejoLigado: true, bateriaLigada: true, padLigado: true,
   };
+  const passoSeg = () => 60 / BPM[st.clima] / 4;
+  eco.delayTime.value = passoSeg() * 3;
 
-  function novoCompasso() {
+  function env(g, t, ataque, pico, dur) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(pico, t + ataque);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+
+  function pad(notas, t, dur) {
+    for (const m of notas) {
+      const g = ctx.createGain();
+      env(g, t, dur * 0.35, 0.03, dur + 0.4);
+      for (const des of [-9, 9]) {
+        const o = ctx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.value = hz(m); o.detune.value = des;
+        o.connect(g); o.start(t); o.stop(t + dur + 0.5);
+      }
+      g.connect(filtro);
+    }
+  }
+
+  function baixo(m, t, dur, sujo) {
+    const g = ctx.createGain();
+    env(g, t, 0.01, sujo ? 0.2 : 0.24, dur);
+    const o = ctx.createOscillator(); o.type = sujo ? 'sawtooth' : 'triangle'; o.frequency.value = hz(m);
+    const s = ctx.createOscillator(); s.type = 'sine'; s.frequency.value = hz(m - 12);
+    const sg = ctx.createGain(); sg.gain.value = 0.9;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(sujo ? 1400 : 900, t); f.frequency.exponentialRampToValueAtTime(220, t + dur);
+    o.connect(f).connect(g); s.connect(sg).connect(g);
+    g.connect(destino);
+    o.start(t); s.start(t); o.stop(t + dur + 0.05); s.stop(t + dur + 0.05);
+  }
+
+  function arp(m, t, ganho) {
+    const g = ctx.createGain();
+    env(g, t, 0.004, ganho, 0.22);
+    const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = hz(m);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 4;
+    f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(600, t + 0.18);
+    o.connect(f).connect(g);
+    g.connect(filtro); g.connect(eco);
+    o.start(t); o.stop(t + 0.26);
+  }
+
+  function bumbo(t, ganho = 0.5) {
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.2);
+    env(g, t, 0.003, ganho, 0.26);
+    o.connect(g).connect(bateria); o.start(t); o.stop(t + 0.3);
+  }
+  function chimbal(t, ganho = 0.05, dur = 0.04) {
+    const src = ctx.createBufferSource(); src.buffer = bufRuido;
+    const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 8000;
+    const g = ctx.createGain(); env(g, t, 0.002, ganho, dur);
+    src.connect(f).connect(g).connect(bateria);
+    src.start(t, Math.random() * 0.5, dur + 0.02);
+  }
+  function palma(t, ganho = 0.1) {
+    for (const d of [0, 0.011, 0.022]) {
+      const src = ctx.createBufferSource(); src.buffer = bufRuido;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 1;
+      const g = ctx.createGain(); env(g, t + d, 0.002, ganho, 0.09);
+      src.connect(f).connect(g).connect(bateria); src.start(t + d, Math.random() * 0.5, 0.12);
+    }
+  }
+
+  function acordeAtual() {
+    const [raiz, tipo] = st.prog[st.compasso % st.prog.length];
+    return { raiz, tons: TIPOS[tipo] };
+  }
+
+  function novoCompasso(t) {
+    // A cada 8 compassos: troca clima pedido, progressão e quais camadas tocam (a música "respira")
     if (st.compasso % 8 === 0) {
-      // Fim de volta: troca de clima só aqui, para a mudança soar natural
       st.clima = st.proximo;
       st.prog = um(PROGRESSOES[st.clima]);
-      st.melodiaLigada = st.compasso > 0 && sorte(st.clima === 'chefe' ? 0.45 : 0.6);
-      st.pandeiroLigado = sorte(0.8);
+      st.arpejo = um(ARPEJOS);
+      st.baixo = um(BAIXOS[st.clima]);
+      eco.delayTime.setValueAtTime(passoSeg() * 3, t);
+      st.arpejoLigado = st.compasso === 0 ? false : sorte(0.8);
+      st.bateriaLigada = st.clima === 'chefe' || sorte(0.75);
     }
-    st.levada = um(LEVADAS);
-    st.ritmo = um(RITMOS_MELODIA);
+    if (st.padLigado) {
+      const { raiz, tons } = acordeAtual();
+      pad(tons.slice(0, 4).map((x) => raiz + 12 + x), t, passoSeg() * PASSOS);
+    }
   }
 
   function tocarPasso(t) {
-    const [raiz, tipo] = st.prog[st.compasso % 8];
-    const [raizSeg] = st.prog[(st.compasso + 1) % 8];
-    const tons = TIPOS[tipo].map((i) => (raiz + i) % 12);
     const p = st.passo;
-    const humano = () => (Math.random() - 0.5) * 0.012;
-
-    // Baixo do 7 cordas: tônica, quinta e nota de passagem para o próximo acorde
-    const baixo = (pc) => 40 + ((pc - 4 + 12) % 12);
-    if (p === 0) nota(baixo(raiz), t + humano(), 0.42, 1.4, 0.3, -0.1);
-    if (p === 8) nota(baixo((raiz + 7) % 12), t + humano(), 0.34, 1.2, 0.3, -0.1);
-    if (p === 14 && sorte(0.65)) nota(baixo(raizSeg) + (sorte(0.5) ? -1 : 1), t + humano(), 0.28, 0.5, 0.3, -0.1);
-
-    // Levada do violão: acorde arpejado rapidinho, na região média
-    const hit = st.levada.find(([s]) => s === p);
-    if (hit) {
-      const voz = tons.map((pc) => 55 + ((pc - 7 + 12) % 12)).sort((a, b) => a - b);
-      voz.forEach((m, i) => nota(m, t + i * 0.011 + humano(), 0.075 * hit[1], 0.55, 0.38, 0.15));
-    }
-
-    // Pandeiro: tum-ti-ti-tá em cada tempo
-    if (st.pandeiroLigado) {
-      const k = p % 4;
-      pandeiro(t + humano(), k === 0 ? (p % 8 === 0 ? 'grave' : 'fraco') : k === 3 ? 'acento' : 'fraco');
-    }
-
-    // Cavaquinho: frase com notas do acorde nos tempos fortes e da escala no meio
-    if (st.melodiaLigada && st.ritmo.includes(p) && !(st.compasso % 8 === 7 && p > 8)) {
-      const escala = ESCALAS[st.clima];
-      const forte = p % 4 === 0;
-      const candidatos = [];
-      for (let m = 72; m <= 88; m++) {
-        const pc = m % 12;
-        if (forte ? tons.includes(pc) : escala.includes(pc)) candidatos.push(m);
+    const chefe = st.clima === 'chefe';
+    const { raiz, tons } = acordeAtual();
+    const hit = st.baixo.find(([s]) => s === p);
+    if (hit) baixo(raiz + (hit[1] ? 12 : 0), t, passoSeg() * 1.8, chefe);
+    if (st.arpejoLigado) {
+      const i = st.arpejo[p];
+      if (i >= 0) {
+        const oit = Math.floor(i / tons.length);
+        arp(raiz + 24 + tons[i % tons.length] + oit * 12, t, p % 4 === 0 ? 0.05 : 0.035);
       }
-      candidatos.sort((a, b) => Math.abs(a - st.ultimaNota) - Math.abs(b - st.ultimaNota));
-      const m = um(candidatos.slice(0, 3));
-      st.ultimaNota = m;
-      nota(m, t + humano(), forte ? 0.2 : 0.15, 0.9, 0.6, 0.25);
+    }
+    if (st.bateriaLigada) {
+      if (chefe ? p % 4 === 0 : p === 0 || p === 10) bumbo(t, chefe ? 0.5 : 0.42);
+      if (p === 4 || p === 12) palma(t, chefe ? 0.09 : 0.06);
+      if (p % 4 === 2) chimbal(t, 0.05, 0.05);
+      else if (p % 2 === 1 && sorte(0.5)) chimbal(t, 0.022);
     }
   }
 
@@ -211,14 +175,16 @@ export function criarRegional(ctx, destino) {
     agendar(ate) {
       if (st.tempo < ctx.currentTime) st.tempo = ctx.currentTime + 0.05;
       while (st.tempo < ate) {
-        if (st.passo === 0) novoCompasso();
+        if (st.passo === 0) novoCompasso(st.tempo);
         tocarPasso(st.tempo);
-        st.tempo += PASSO;
-        st.passo = (st.passo + 1) % 16;
+        st.tempo += passoSeg();
+        st.passo = (st.passo + 1) % PASSOS;
         if (st.passo === 0) st.compasso++;
       }
     },
     clima(c) { if (PROGRESSOES[c]) st.proximo = c; },
+    // Começa já no clima pedido, sem esperar o fim do bloco de 8 compassos
+    climaInicial(c) { if (PROGRESSOES[c]) { st.clima = st.proximo = c; st.prog = PROGRESSOES[c][0]; st.baixo = BAIXOS[c][0]; } },
   };
 }
 
@@ -246,7 +212,7 @@ function aplicarGanho() {
 function iniciar() {
   const n = nucleoFn && nucleoFn();
   if (!n || timer) return;
-  if (!regional) { regional = criarRegional(n.ctx, n.saidaMusica); regional.estado.clima = regional.estado.proximo = climaPedido; regional.estado.prog = PROGRESSOES[climaPedido][0]; }
+  if (!regional) { regional = criarRegional(n.ctx, n.saidaMusica); regional.climaInicial(climaPedido); }
   timer = setInterval(() => regional.agendar(n.ctx.currentTime + 0.4), 120);
   aplicarGanho();
 }

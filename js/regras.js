@@ -1,4 +1,5 @@
 // Regras puras do Carteado: baralho, sorteio com semente, avaliação de mãos e pontuação.
+import { t } from './textos.js';
 // Sem DOM: roda no navegador e no Node (testes e simulador).
 
 export const NAIPES = ['copas', 'ouros', 'espadas', 'paus'];
@@ -63,16 +64,17 @@ export function baralhoInicial() {
 // ---------- Mãos ----------
 // Valores próprios do Carteado (pontos base x multiplicador base) e quanto sobem por nível.
 export const MAOS = {
-  carta_alta:     { nome: 'Carta alta',          pts: 5,   mult: 1, sobe: [10, 1], ordem: 0 },
-  par:            { nome: 'Par',                 pts: 12,  mult: 2, sobe: [15, 1], ordem: 1 },
-  dois_pares:     { nome: 'Dois pares',          pts: 22,  mult: 2, sobe: [20, 1], ordem: 2 },
-  trinca:         { nome: 'Trinca',              pts: 30,  mult: 3, sobe: [20, 2], ordem: 3 },
-  sequencia:      { nome: 'Sequência',           pts: 35,  mult: 4, sobe: [30, 2], ordem: 4 },
-  naipe:          { nome: 'Naipe',               pts: 38,  mult: 4, sobe: [25, 2], ordem: 5 },
-  full:           { nome: 'Full house',          pts: 45,  mult: 4, sobe: [25, 2], ordem: 6 },
-  quadra:         { nome: 'Quadra',              pts: 70,  mult: 6, sobe: [30, 3], ordem: 7 },
-  seq_naipe:      { nome: 'Sequência de naipe',  pts: 110, mult: 8, sobe: [40, 4], ordem: 8 },
+  carta_alta:     { pts: 5,   mult: 1, sobe: [10, 1], ordem: 0 },
+  par:            { pts: 12,  mult: 2, sobe: [15, 1], ordem: 1 },
+  dois_pares:     { pts: 22,  mult: 2, sobe: [20, 1], ordem: 2 },
+  trinca:         { pts: 30,  mult: 3, sobe: [20, 2], ordem: 3 },
+  sequencia:      { pts: 35,  mult: 4, sobe: [30, 2], ordem: 4 },
+  naipe:          { pts: 38,  mult: 4, sobe: [25, 2], ordem: 5 },
+  full:           { pts: 45,  mult: 4, sobe: [25, 2], ordem: 6 },
+  quadra:         { pts: 70,  mult: 6, sobe: [30, 3], ordem: 7 },
+  seq_naipe:      { pts: 110, mult: 8, sobe: [40, 4], ordem: 8 },
 };
+for (const tipo of Object.keys(MAOS)) Object.defineProperty(MAOS[tipo], 'nome', { get: () => t(`maos.${tipo}`) });
 export const TIPOS_MAO = Object.keys(MAOS);
 
 export function baseDaMao(tipo, nivel) {

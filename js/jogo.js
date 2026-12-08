@@ -5,6 +5,7 @@ import {
   avaliar, baseDaMao, pontosCarta, maoMaisUsada, MAOS, TIPOS_MAO,
 } from './regras.js';
 import { FREGUESES, IDS_FREGUESES, PETISCOS, IDS_PETISCOS, CHEFES, IDS_CHEFES } from './dados.js';
+import { t } from './textos.js';
 
 export const VERSAO_SAVE = 1;
 export const MAX_FREGUESES = 5;
@@ -18,7 +19,7 @@ const METAS = {
   normal: [200, 700, 1800, 4500, 10000, 19000, 33000, 48000],
   rapida: [200, 1000, 4000, 11000],
 };
-export const NOMES_RODADA = ['Rodada pequena', 'Rodada grande', 'Chefe'];
+export const NOMES_RODADA = { get 0() { return t('rodadas')[0]; }, get 1() { return t('rodadas')[1]; }, get 2() { return t('rodadas')[2]; } };
 
 // ---------- Criação ----------
 export function novaPartida({ modo = 'normal', semente } = {}) {
@@ -98,10 +99,10 @@ export function calcularJogada(est, cartas) {
   const tipo = av.tipo;
   const base = baseDaMao(tipo, est.niveisMao[tipo]);
   let { pts, mult } = base;
-  const passos = [{ fonte: `${MAOS[tipo].nome} nível ${est.niveisMao[tipo]}`, pts, mult }];
+  const passos = [{ fonte: t('msg.fonte_mao', { mao: MAOS[tipo].nome, n: est.niveisMao[tipo] }), pts, mult }];
   if (chefe === 'juiz' && tipo === maoMaisUsada(est.usosMao)) {
     mult = Math.max(1, Math.floor(mult / 2));
-    passos.push({ fonte: 'O Juiz Ladrão corta o multiplicador base', mult: -(base.mult - mult) });
+    passos.push({ fonte: t('msg.fonte_juiz'), mult: -(base.mult - mult) });
   }
 
   const ctx = {
@@ -130,7 +131,7 @@ export function calcularJogada(est, cartas) {
       if (def.porCarta) aplicar(def.porCarta(ctx, c, f), def.nome, f.uid);
     }
   }
-  passos.splice(1, 0, { fonte: 'Cartas que pontuam', pts: pontuam.reduce((s, c) => s + pontosCarta(c.v) + (c.bonus || 0), 0) });
+  passos.splice(1, 0, { fonte: t('msg.fonte_cartas'), pts: pontuam.reduce((s, c) => s + pontosCarta(c.v) + (c.bonus || 0), 0) });
   for (const f of est.fregueses) {
     const def = FREGUESES[f.id];
     if (def.fim) aplicar(def.fim(ctx, f), def.nome, f.uid);
@@ -164,7 +165,7 @@ export function alternarSelecao(est, uid) {
   const i = r.sel.indexOf(uid);
   if (i >= 0) r.sel.splice(i, 1);
   else if (r.sel.length < maxCartasJogada(est)) r.sel.push(uid);
-  else return `No máximo ${maxCartasJogada(est)} cartas por jogada.`;
+  else return t('msg.max_cartas', { n: maxCartasJogada(est) });
 }
 
 export function ordenarMao(est, por) {
@@ -207,19 +208,19 @@ export function jogar(est) {
       est.petiscos.splice(i, 1);
       r.saideiraUsada = true;
       r.jogadas = 1;
-      return `${res.nome}: ${fmt(res.total)}. A Saideira entrou em ação: você tem mais uma jogada.`;
+      return t('msg.segunda_chance', { mao: res.nome, total: fmt(res.total) });
     }
     return perder(est);
   }
-  return `${res.nome}: ${fmt(res.total)} pontos.`;
+  return t('msg.pontos_mao', { mao: res.nome, total: fmt(res.total) });
 }
 
 export function descartar(est) {
   const r = est.rodada;
   if (!r || est.fase !== 'rodada' || !r.sel.length) return;
-  if (r.descartes <= 0) return 'Sem descartes nesta rodada.';
+  if (r.descartes <= 0) return t('msg.sem_descartes');
   if (chefeAtivo(est) === 'sogra') {
-    if (est.dinheiro < 1) return 'A Sogra cobra $1 por descarte e você está sem dinheiro.';
+    if (est.dinheiro < 1) return t('msg.avarenta_sem_dinheiro');
     est.dinheiro -= 1;
   }
   const cartas = cartasSelecionadas(est);
@@ -248,27 +249,27 @@ function vencerRodada(est, res) {
   if (ultimaDoJogo) {
     est.fase = 'fim';
     est.resultado = 'vitoria';
-    return `Você venceu o Carteado! Última jogada: ${res.nome}, ${fmt(res.total)} pontos.`;
+    return t('msg.venceu_partida', { mao: res.nome, total: fmt(res.total) });
   }
   abrirLoja(est);
-  return `Rodada vencida com ${res.nome} (${fmt(res.total)}). Você recebeu $${est.ultimoPagamento.total}.`;
+  return t('msg.venceu_rodada', { mao: res.nome, total: fmt(res.total), valor: est.ultimoPagamento.total });
 }
 
 function perder(est) {
   est.fase = 'fim';
   est.resultado = 'derrota';
-  return 'Acabaram as jogadas. Fim de partida.';
+  return t('msg.perdeu');
 }
 
 // ---------- Escolha antes da rodada ----------
 export function trocarChefe(est) {
-  if (est.fase !== 'escolha' || est.trocaChefeUsada) return 'Você já trocou de chefe nesta partida.';
-  if (est.dinheiro < PRECO_TROCA_CHEFE) return `Trocar de chefe custa $${PRECO_TROCA_CHEFE}.`;
+  if (est.fase !== 'escolha' || est.trocaChefeUsada) return t('msg.ja_trocou_chefe');
+  if (est.dinheiro < PRECO_TROCA_CHEFE) return t('msg.troca_chefe_custa', { valor: PRECO_TROCA_CHEFE });
   est.dinheiro -= PRECO_TROCA_CHEFE;
   est.trocaChefeUsada = true;
   const antigo = est.chefe;
   est.chefe = sortearChefe(est, antigo);
-  return `${CHEFES[antigo].nome} foi embora. Agora o chefe é ${CHEFES[est.chefe].nome}.`;
+  return t('msg.chefe_trocado', { antigo: CHEFES[antigo].nome, novo: CHEFES[est.chefe].nome });
 }
 export { PRECO_TROCA_CHEFE };
 
@@ -337,13 +338,13 @@ function abrirLoja(est) {
 export function comprarItem(est, i) {
   const it = est.loja?.itens[i];
   if (!it || it.comprado) return;
-  if (est.dinheiro < it.preco) return 'Dinheiro insuficiente.';
+  if (est.dinheiro < it.preco) return t('msg.sem_dinheiro');
   if (it.tipo === 'fregues') {
-    if (est.fregueses.length >= MAX_FREGUESES) return `Sua mesa cabe ${MAX_FREGUESES} fregueses. Venda um para abrir espaço.`;
+    if (est.fregueses.length >= MAX_FREGUESES) return t('msg.curingas_cheio', { n: MAX_FREGUESES });
     est.fregueses.push({ id: it.id, uid: est.proxUid++, n: 0 });
     est.loja.comprouFregues = true;
   } else {
-    if (est.petiscos.length >= MAX_PETISCOS) return `Você carrega no máximo ${MAX_PETISCOS} petiscos. Use ou venda um.`;
+    if (est.petiscos.length >= MAX_PETISCOS) return t('msg.selos_cheio', { n: MAX_PETISCOS });
     est.petiscos.push({ id: it.id, uid: est.proxUid++ });
   }
   est.dinheiro -= it.preco;
@@ -352,7 +353,7 @@ export function comprarItem(est, i) {
 
 export function trocarLoja(est) {
   if (!est.loja) return;
-  if (est.dinheiro < est.loja.precoTroca) return `Trocar a loja custa $${est.loja.precoTroca}.`;
+  if (est.dinheiro < est.loja.precoTroca) return t('msg.troca_loja_custa', { valor: est.loja.precoTroca });
   est.dinheiro -= est.loja.precoTroca;
   est.loja.precoTroca += 1;
   // Trocar a loja também conta para a rede de proteção.
@@ -372,7 +373,7 @@ export function venderFregues(est, uid) {
   est.dinheiro += valor;
   for (const o of est.fregueses) FREGUESES[o.id].aoVenderOutro?.(est, o);
   est.loja.vendidos.push({ tipo: 'fregues', item: f, valor, pos: i });
-  return `${FREGUESES[f.id].nome} vendido por $${valor}. Dá para desfazer enquanto a loja estiver aberta.`;
+  return t('msg.curinga_vendido', { nome: FREGUESES[f.id].nome, valor });
 }
 
 export function venderPetisco(est, uid) {
@@ -382,20 +383,20 @@ export function venderPetisco(est, uid) {
   const valor = precoVenda(p);
   est.dinheiro += valor;
   est.loja.vendidos.push({ tipo: 'petisco', item: p, valor, pos: i });
-  return `${PETISCOS[p.id].nome} vendido por $${valor}.`;
+  return t('msg.selo_vendido', { nome: PETISCOS[p.id].nome, valor });
 }
 
 // Desfaz a última venda (devolve o dinheiro e o item no mesmo lugar).
 export function desfazerVenda(est) {
   const v = est.loja?.vendidos.pop();
   if (!v) return;
-  if (est.dinheiro < v.valor) { est.loja.vendidos.push(v); return 'Você já gastou o dinheiro dessa venda.'; }
+  if (est.dinheiro < v.valor) { est.loja.vendidos.push(v); return t('msg.venda_gasta'); }
   est.dinheiro -= v.valor;
   if (v.tipo === 'fregues') {
     est.fregueses.splice(v.pos, 0, v.item);
     for (const o of est.fregueses) if (o !== v.item && FREGUESES[o.id].aoVenderOutro) o.n = Math.max(0, o.n - 3);
   } else est.petiscos.splice(v.pos, 0, v.item);
-  return 'Venda desfeita.';
+  return t('msg.venda_desfeita');
 }
 
 export function sairDaLoja(est) {
@@ -416,16 +417,16 @@ export function usarPetisco(est, uid) {
   if (i < 0) return;
   const p = est.petiscos[i];
   const def = PETISCOS[p.id];
-  if (def.automatico) return `${def.nome} funciona sozinha quando a rodada estiver perdida.`;
+  if (def.automatico) return t('msg.automatico', { nome: def.nome });
   let msg;
   if (def.mao) {
     const n = temFregues(est, 'cozinheiro') ? 2 : 1;
     est.niveisMao[def.mao] += n;
-    msg = `${MAOS[def.mao].nome} subiu para o nível ${est.niveisMao[def.mao]}.`;
+    msg = t('msg.mao_subiu', { mao: MAOS[def.mao].nome, n: est.niveisMao[def.mao] });
   } else if (p.id === 'rapadura') {
     const ganho = Math.min(est.dinheiro, 10);
     est.dinheiro += ganho;
-    msg = `Rapadura: +$${ganho}.`;
+    msg = t('msg.cofrinho', { valor: ganho });
   }
   est.petiscos.splice(i, 1);
   for (const f of est.fregueses) FREGUESES[f.id].aoUsarPetisco?.(est, f);

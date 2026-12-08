@@ -3,24 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0d3f3d">
+  <meta name="theme-color" content="#0d1628">
   <title>Carteado</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Barlow+Condensed:wght@600;700;800&family=Bitter:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
-  <!-- Bordas "impressas à mão": desloca levemente as bordas para não ficarem retas de computador -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <filter id="rugoso" x="-5%" y="-5%" width="110%" height="110%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" result="r"/>
-      <feDisplacementMap in="SourceGraphic" in2="r" scale="4" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-  </svg>
   <main id="app" aria-live="polite"></main>
   <div id="modal" class="modal" hidden></div>
   <div id="aviso" class="aviso" hidden></div>
-  <script type="module" src="js/main.js?v=7"></script>
+  <script type="module" src="js/main.js?v=8"></script>
 </body>
 </html>
